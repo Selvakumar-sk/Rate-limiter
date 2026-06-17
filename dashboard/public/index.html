@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rate Limiter Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:       #0D1117;
+      --surface:  #161B22;
+      --border:   #30363D;
+      --text:     #E6EDF3;
+      --muted:    #8B949E;
+      --green:    #3FB950;
+      --yellow:   #D29922;
+      --red:      #F85149;
+      --blue:     #58A6FF;
+      --indigo:   #7C6AF7;
+      --radius:   10px;
+      --mono:     'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 24px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 32px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 12px; }
+
+    .logo {
+      width: 40px; height: 40px;
+      background: var(--indigo);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+
+    h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; }
+    .subtitle { font-size: 13px; color: var(--muted); }
+
+    .status-badge {
+      display: flex; align-items: center; gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 6px 14px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    .ip-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .ip-label { font-size: 13px; color: var(--muted); font-weight: 500; }
+
+    .ip-input {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      padding: 8px 14px;
+      width: 200px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .ip-input:focus { border-color: var(--indigo); }
+
+    .btn {
+      padding: 8px 18px;
+      border-radius: var(--radius);
+      border: none;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.85; transform: translateY(-1px); }
+    .btn-primary { background: var(--indigo); color: #fff; }
+    .btn-danger  { background: var(--red); color: #fff; }
+
+    .auto-label {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex; align-items: center; gap: 6px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      margin-bottom: 32px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex; align-items: center; gap: 8px;
+    }
+
+    .card-chip {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    .chip-ok     { background: #12261F; color: var(--green); }
+    .chip-warn   { background: #261D10; color: var(--yellow); }
+    .chip-limit  { background: #26120F; color: var(--red); }
+
+    .meter-row {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .meter-label { font-size: 12px; color: var(--muted); }
+    .meter-value { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+
+    .meter-bar {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      margin-bottom: 14px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      border-radius: 3px;
+      transition: width 0.4s ease, background 0.4s;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stat {
+      background: var(--bg);
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+
+    .stat-label { font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+    .stat-value { font-family: var(--mono); font-size: 14px; font-weight: 600; }
+
+    .table-section h2 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 12px;
+      color: var(--text);
+    }
+
+    .log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .log-table th {
+      text-align: left;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .log-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #1E252D;
+      vertical-align: middle;
+    }
+
+    .log-table tr:last-child td { border-bottom: none; }
+
+    .log-table tbody tr:hover { background: #1A2030; }
+
+    .tag {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .tag-allowed { background: #12261F; color: var(--green); }
+    .tag-blocked { background: #26120F; color: var(--red); }
+
+    .mono { font-family: var(--mono); }
+    .refresh-info { font-size: 12px; color: var(--muted); margin-top: 8px; text-align: right; }
+
+    #last-updated { color: var(--blue); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <div class="logo">🛡️</div>
+    <div>
+      <h1>Rate Limiter Dashboard</h1>
+      <div class="subtitle">Sliding Window · Redis-backed · Per-IP</div>
+    </div>
+  </div>
+  <div class="status-badge">
+    <div class="dot"></div>
+    <span>Live</span>
+  </div>
+</header>
+
+<div class="ip-row">
+  <span class="ip-label">Monitor IP:</span>
+  <input class="ip-input" id="ipInput" placeholder="e.g. 127.0.0.1" />
+  <button class="btn btn-primary" onclick="fetchStats()">Check</button>
+  <button class="btn btn-danger" onclick="resetLimits()">Reset Limits</button>
+  <span class="auto-label">
+    <input type="checkbox" id="autoRefresh" checked />
+    Auto-refresh (5s)
+  </span>
+</div>
+
+<div class="grid" id="cards">
+  <!-- Cards rendered by JS -->
+</div>
+
+<div class="table-section">
+  <h2>Request Log</h2>
+  <table class="log-table">
+    <thead>
+      <tr>
+        <th>Time</th>
+        <th>IP</th>
+        <th>Endpoint</th>
+        <th>Limiter</th>
+        <th>Count / Limit</th>
+        <th>Status</th>
+        <th>Retry After</th>
+      </tr>
+    </thead>
+    <tbody id="logBody">
+      <tr><td colspan="7" style="color:var(--muted);text-align:center;padding:24px">
+        Interact with the API to see logs here.
+      </td></tr>
+    </tbody>
+  </table>
+  <div class="refresh-info">Last updated: <span id="last-updated">—</span></div>
+</div>
+
+<script>
+  const LIMITERS = [
+    { key: "global", label: "Global",   window: "60s",    max: 100 },
+    { key: "auth",   label: "Auth",     window: "15 min", max: 10  },
+    { key: "api",    label: "API",      window: "60s",    max: 30  },
+    { key: "strict", label: "Strict",   window: "60s",    max: 5   },
+  ];
+
+  const logs = [];
+
+  function colorForRatio(ratio) {
+    if (ratio < 0.6) return "#3FB950";
+    if (ratio < 0.85) return "#D29922";
+    return "#F85149";
+  }
+
+  function chipClass(ratio) {
+    if (ratio < 0.6) return "chip-ok";
+    if (ratio < 0.85) return "chip-warn";
+    return "chip-limit";
+  }
+
+  function chipLabel(ratio) {
+    if (ratio < 0.6) return "OK";
+    if (ratio < 0.85) return "WARN";
+    return "LIMITED";
+  }
+
+  function renderCards(data) {
+    const container = document.getElementById("cards");
+    if (!data) { container.innerHTML = '<p style="color:var(--muted)">Could not reach server.</p>'; return; }
+
+    container.innerHTML = LIMITERS.map(({ key, label, window: win, max }) => {
+      const info = data.limiters?.[key];
+      if (!info) return "";
+      const ratio = info.count / info.limit;
+      const color = colorForRatio(ratio);
+      const pct = Math.min(100, Math.round(ratio * 100));
+
+      return `
+        <div class="card">
+          <div class="card-title">
+            ${label} limiter
+            <span class="card-chip ${chipClass(ratio)}">${chipLabel(ratio)}</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">Requests used</span>
+            <span class="meter-value" style="color:${color}">${info.count} / ${info.limit}</span>
+          </div>
+          <div class="meter-bar">
+            <div class="meter-fill" style="width:${pct}%;background:${color}"></div>
+          </div>
+          <div class="stats-grid">
+            <div class="stat">
+              <div class="stat-label">Remaining</div>
+              <div class="stat-value" style="color:${color}">${info.remaining}</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Window</div>
+              <div class="stat-value">${win}</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Reset in</div>
+              <div class="stat-value">${Math.ceil((info.resetAfter ?? 0) / 1000)}s</div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Used %</div>
+              <div class="stat-value" style="color:${color}">${pct}%</div>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  async function fetchStats() {
+    const ip = document.getElementById("ipInput").value.trim() || "127.0.0.1";
+    try {
+      const res = await fetch(`/admin/stats/${encodeURIComponent(ip)}`);
+      const data = await res.json();
+      renderCards(data);
+      document.getElementById("last-updated").textContent = new Date().toLocaleTimeString();
+    } catch {
+      renderCards(null);
+    }
+  }
+
+  async function resetLimits() {
+    const ip = document.getElementById("ipInput").value.trim() || "127.0.0.1";
+    await fetch(`/admin/reset/${encodeURIComponent(ip)}`, { method: "DELETE" });
+    await fetchStats();
+  }
+
+  // Intercept fetch to log API calls made from the dashboard demo buttons
+  function logRequest(endpoint, limiter, allowed, count, limit, retryAfter) {
+    const ip = document.getElementById("ipInput").value.trim() || "127.0.0.1";
+    logs.unshift({
+      time: new Date().toLocaleTimeString(),
+      ip,
+      endpoint,
+      limiter,
+      count,
+      limit,
+      allowed,
+      retryAfter,
+    });
+    if (logs.length > 50) logs.pop();
+    renderLog();
+  }
+
+  function renderLog() {
+    const body = document.getElementById("logBody");
+    if (logs.length === 0) return;
+    body.innerHTML = logs.map(l => `
+      <tr>
+        <td class="mono">${l.time}</td>
+        <td class="mono">${l.ip}</td>
+        <td>${l.endpoint}</td>
+        <td>${l.limiter}</td>
+        <td class="mono">${l.count} / ${l.limit}</td>
+        <td><span class="tag ${l.allowed ? "tag-allowed" : "tag-blocked"}">${l.allowed ? "ALLOWED" : "BLOCKED"}</span></td>
+        <td class="mono">${l.retryAfter != null ? l.retryAfter + "s" : "—"}</td>
+      </tr>`).join("");
+  }
+
+  // Demo fire buttons
+  async function hitEndpoint(url, method = "GET", limiterName) {
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: method !== "GET" ? JSON.stringify({ username: "demo", password: "demo" }) : undefined,
+    });
+    const remaining = res.headers.get("X-RateLimit-Remaining");
+    const limit = res.headers.get("X-RateLimit-Limit");
+    const retry = res.headers.get("Retry-After");
+    logRequest(url, limiterName, res.status !== 429, parseInt(limit) - parseInt(remaining ?? 0), parseInt(limit), retry ? parseInt(retry) : null);
+    await fetchStats();
+  }
+
+  // Auto-refresh
+  let autoTimer;
+  function startAuto() {
+    autoTimer = setInterval(() => {
+      if (document.getElementById("autoRefresh").checked) fetchStats();
+    }, 5000);
+  }
+
+  document.getElementById("autoRefresh").addEventListener("change", (e) => {
+    if (e.target.checked) startAuto();
+    else clearInterval(autoTimer);
+  });
+
+  // Initial load
+  fetchStats();
+  startAuto();
+</script>
+
+<!-- Quick test buttons -->
+<div style="margin-top:32px;display:flex;gap:12px;flex-wrap:wrap;">
+  <span style="font-size:13px;color:var(--muted);align-self:center">Quick test:</span>
+  <button class="btn btn-primary" onclick="hitEndpoint('/api/data','GET','api')">Hit /api/data</button>
+  <button class="btn btn-primary" onclick="hitEndpoint('/auth/login','POST','auth')">Hit /auth/login</button>
+  <button class="btn btn-primary" onclick="hitEndpoint('/api/reset','POST','strict')">Hit /api/reset</button>
+  <button class="btn btn-primary" onclick="hitEndpoint('/','GET','global')">Hit /</button>
+</div>
+
+</body>
+</html>
